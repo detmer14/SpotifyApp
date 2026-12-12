@@ -483,6 +483,12 @@ async function togglePlayback(){
             setUserInitiatedPause()
             // CASE 2: A song exists, so just toggle play/pause
             player.togglePlay().then(() => {
+
+                // 1. Start silent audio IMMEDIATELY on click (before any await)
+                silentAudio.play()
+                    .then(() => console.log('🟢 Hidden Audio Hack active'))
+                    .catch(err => console.warn('🟡 Hidden Audio Hack failed:', err));
+
                 console.log('Toggled playback');
                     logEvent("INFO", `playPauseBtn_main | Toggled playback`, {
                         step: "playPauseBtn_main",
@@ -681,6 +687,10 @@ async function playTrack(trackUri, isRetry = false) {
                 strikeCount: rateLimitStrikes,
                 activeMix: activeMixId
             });
+
+                await emergencyStop();
+                initBtn.click()
+
                 // EXIT HERE. No more setTimeouts.
             }
 //            if(!response.ok){
@@ -770,6 +780,11 @@ async function playTrack(trackUri, isRetry = false) {
                     });
 
                     //player.togglePlay();
+                    
+                    // 1. Start silent audio IMMEDIATELY on click (before any await)
+                    silentAudio.play()
+                        .then(() => console.log('🟢 Hidden Audio Hack active'))
+                        .catch(err => console.warn('🟡 Hidden Audio Hack failed:', err));
 
                 }
             }, 1000);
@@ -1539,6 +1554,10 @@ async function addToQueue(trackUri, isRetry = false) {
                 strikeCount: rateLimitStrikes,
                 activeMix: activeMixId
             });
+
+                await emergencyStop();
+                initBtn.click()
+
                 // EXIT HERE. No more setTimeouts.
             }
 //            if(!response.ok){
@@ -1855,6 +1874,13 @@ function formatTime(ms) {
 // --- AUTHENTICATION CONFIG ---
 //const clientId = 'YOUR_SPOTIFY_CLIENT_ID'; // Replace with your actual Client ID
 let clientId = '3bb9a06bf9a24bc09260891c9d153abd'; // Replace with your actual Client ID
+    clientId = localStorage.getItem('spotify_client_id');
+    if (!clientId){
+        //Show settings menu automatically
+        document.getElementById('settings-menu').classList.remove('hidden')
+        alert("Please set your Client ID in the settings menu.");
+    }
+
 const client_secret = ''
 //const redirectUri = 'http://127.0.0.1:8000/'; // Must match your Dashboard EXACTLY
 //const redirectUri = 'http://192.168.1.141:8000/'; // Must match your Dashboard EXACTLY
@@ -2357,6 +2383,12 @@ async function refreshAccessToken(refreshRetry = false) {
             if((response.status === 401) || (response.status === 400)){ //messed up tokens
             console.warn("Session actually expired. Clearing tokens.");
         //visualLog(`%c Session actually expired. Please re-login.`, "color: #ff8800; background: #ffffff;")
+
+            const data = await response.json();
+            //error (await res.json())
+            console.error(`fetch error: ${data.error}`)
+            console.error(`fetch error: ${data.error.message}`)
+
             // SEND THE LOG
             logEvent("ERROR", `refreshAccessToken - Refresh failed, but staying on page, LOGIN NEEDED:`, {
                 step: "refreshAccessToken",
@@ -5593,6 +5625,7 @@ console.dir(uniqueHistory, { depth: null });
         // ✅ STEP 1.5: Fetch existing tracks from the Spotify playlist to prevent duplicates
         console.log(`Loading entire track catalog for playlist: ${playlistId}...`);
         
+        let failedattempts = 0;
 
         // 🔄 Pagination Loop: Keep crawling pages until nextPageUrl turns null
         while (nextPageUrl) {
@@ -5606,6 +5639,9 @@ console.dir(uniqueHistory, { depth: null });
                     console.error(`⚠️ Playlist fetch interrupted! Status: ${playlistResponse.status}`);
                     if(playlistResponse.status === 401){
                         console.error(`⚠️ 401: ${playlistResponse.status}`);
+                        failedattempts++;
+                        if(failedattempts >= 3) break;
+                        
                         await delay(30 * 1000); //retry after 30sec
                         continue;
                     }
@@ -6644,6 +6680,8 @@ if(newStationSearchAllowed){
         // ✅ STEP 1.5: Fetch existing tracks from the Spotify playlist to prevent duplicates
         console.log(`Loading entire track catalog for playlist: ${playlistId}...`);
         
+        let failedattempts = 0;
+
         // 🔄 Pagination Loop: Keep crawling pages until nextPageUrl turns null
         while (nextPageUrl) {
             try {
@@ -6655,6 +6693,9 @@ if(newStationSearchAllowed){
                 if (!playlistResponse.ok) {
                     console.error(`⚠️ Playlist fetch interrupted! Status: ${playlistResponse.status}`);
                     if(playlistResponse.status === 401){
+                        failedattempts++;
+                        if(failedattempts >= 3) break;
+                        
                         await delay(30 * 1000); 
                         continue;
                     }
@@ -7601,6 +7642,8 @@ if(newStationSearchAllowed){
 
         // ✅ STEP 1.5: Fetch existing tracks from the Spotify playlist to prevent duplicates
         console.log(`Loading entire track catalog for playlist: ${playlistId}...`);
+
+        let failedattempts = 0;
         
         // 🔄 Pagination Loop: Keep crawling pages until nextPageUrl turns null
         while (nextPageUrl) {
@@ -7613,6 +7656,9 @@ if(newStationSearchAllowed){
                 if (!playlistResponse.ok) {
                     console.error(`⚠️ Playlist fetch interrupted! Status: ${playlistResponse.status}`);
                     if(playlistResponse.status === 401){
+                        failedattempts++;
+                        if(failedattempts >= 3) break;
+
                         await delay(30 * 1000); 
                         continue;
                     }
@@ -14000,6 +14046,11 @@ document.addEventListener("DOMContentLoaded", async () => {
                     // --- ADD TO HISTORY ---
                     addToHistory(current_track, (queuePlaylistsMap.get(currentTrackIdISRC)?.name != null) ? queuePlaylistsMap.get(currentTrackIdISRC)?.name : "");
 
+                    // 1. Start silent audio IMMEDIATELY on click (before any await)
+                    silentAudio.play()
+                        .then(() => console.log('🟢 Hidden Audio Hack active'))
+                        .catch(err => console.warn('🟡 Hidden Audio Hack failed:', err));
+
                     // To keep the music playing when the screen goes off, Android requires a "Foreground Service." Browsers can't do this easily, but there is a hack: The Media Session API. If you "tell" Android that media is playing, it’s less likely to kill the tab.
                     // Add this whenever a song starts:
     // Delay slightly so your assignment runs AFTER Spotify's iframe overwrites it
@@ -14365,6 +14416,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                 setUserInitiatedPause()
                 // CASE 2: A song exists, so just toggle play/pause
                 player.togglePlay().then(() => {
+
+                    // 1. Start silent audio IMMEDIATELY on click (before any await)
+                    silentAudio.play()
+                        .then(() => console.log('🟢 Hidden Audio Hack active'))
+                        .catch(err => console.warn('🟡 Hidden Audio Hack failed:', err));
+
                     console.log('Toggled playback');
                         logEvent("INFO", `playPauseBtn_main | Toggled playback`, {
                             step: "playPauseBtn_main",
